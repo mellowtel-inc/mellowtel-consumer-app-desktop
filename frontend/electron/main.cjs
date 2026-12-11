@@ -4,6 +4,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { BetaSharing, SDK_VERSION } = require('./sharing.cjs');
 const { ActivityOutbox } = require('./activity.cjs');
+const { watchMellowtelConnection } = require('./mellowtel-connection.cjs');
 
 const website = 'https://earnbear.app';
 const defaultMellowtelIntegration = 'consumer'; // Matches the Go client's integration namespace.
@@ -11,6 +12,13 @@ const index = path.join(__dirname, '../dist-electron/index.html');
 const indexURL = pathToFileURL(index).href;
 const allowedLinkOrigins = new Set([website, 'https://x.com', 'https://discord.gg', 'https://www.tiktok.com']);
 const signedOut = { userId: '', email: '', name: '', authenticated: false, earningApproved: false, emailVerified: false };
+const sharingConnections = {
+  paused: { connection: 'disconnected', detail: 'Paused — tap to start again.' },
+  waiting: { connection: 'connecting', detail: 'Waiting for Mellowtel approval…' },
+  connecting: { connection: 'connecting', detail: 'Connecting to Mellowtel…' },
+  connected: { connection: 'connected', detail: 'Connected. Waiting for Mellowtel requests.' },
+  retrying: { connection: 'connecting', detail: 'Connection interrupted. Waiting to reconnect…' },
+};
 const activitySyncInterval = 15 * 60 * 1_000;
 const nextActivitySync = new Map();
 
@@ -24,6 +32,7 @@ let window;
 let accountSession;
 let sharing;
 let activity;
+let connection;
 let account = signedOut;
 let unavailable = '';
 let pending = Promise.resolve();
@@ -61,9 +70,9 @@ function status() {
   const error = unavailable;
   const approved = account.earningApproved && !error;
   const count = sharing.requestCount(account.userId);
+  const currentConnection = sharingConnections[active ? connection.state : 'paused'];
   return {
-    connection: active ? 'connecting' : 'disconnected',
-    detail: error || (active ? 'Sharing enabled. The SDK may be waiting for approval or requests.' : 'Paused — tap to start again.'),
+    connection: currentConnection.connection, detail: error || currentConnection.detail,
     paused: !active, approved, sharingAccess: error ? 'unavailable' : approved ? 'approved' : 'not_approved',
     chromeFound: true, deviceId: account.authenticated ? sharing.reportingDeviceId(account.userId) : '', version: SDK_VERSION,
     jobsCompleted: count, jobsFailed: 0, bytesUsedToday: 0,
@@ -132,6 +141,7 @@ function setupBridge() {
     Connect: () => serialize(async () => {
       const current = await refreshAccount();
       if (closing) return;
+      if (!sharing.active) connection.reset();
       await sharing.start(current);
       publish();
     }),
@@ -186,6 +196,7 @@ async function start() {
       publish();
     }).catch(() => app.quit());
   }, Number(process.env.EARNBEAR_TEST_MICRO_USD_PER_REQUEST), (summary) => activity.enqueue(summary));
+  connection = watchMellowtelConnection(() => emit('status:update', status()));
 
   window = new BrowserWindow({
     width: 410, height: 750, minWidth: 360, minHeight: 610, autoHideMenuBar: true,
@@ -221,6 +232,7 @@ if (!app.requestSingleInstanceLock()) {
     closing = true;
     clearInterval(authTimer);
     void serialize(stopAndSync).finally(() => {
+      connection.dispose();
       readyToQuit = true;
       app.quit();
     }).catch(() => {});

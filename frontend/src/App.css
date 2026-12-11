@@ -801,7 +801,7 @@
 .sharing-stage .power::before { inset: -7px; }
 .sharing-stage .power::after { display: none; }
 .sharing-stage .power-icon { width: 27px; height: 27px; }
-.sharing-stage .power-label { font-size: 9px; letter-spacing: .01em; }
+.sharing-stage .power-label { max-width: 100%; padding-inline: 8px; font-size: 9px; line-height: 1.15; letter-spacing: .01em; white-space: normal; }
 .sharing-stage .power:disabled { cursor: not-allowed; box-shadow: none; }
 .approval-check { padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; color: var(--accent-dim); background: var(--card); font-size: 11px; font-weight: 700; }
 .approval-check:disabled { cursor: wait; }
