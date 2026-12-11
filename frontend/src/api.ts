@@ -26,6 +26,7 @@ export interface Status {
   totalEarnedUsd: number;
   sessionEarnedUsd: number;
   earningsReady: boolean;
+  betaEstimateUsd?: number;
 }
 
 export interface AuthState {

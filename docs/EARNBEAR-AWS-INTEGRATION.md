@@ -85,6 +85,42 @@ These pieces are deployed behind `earnbear.app` and the AWS production stack in
 3. Decide whether the gateway should cache successful verification briefly to
    avoid one Lambda call per approval or socket reconnect.
 
+## Electron SDK integration
+
+IdleForest uses `mellowtel-electron` to start sharing after opt-in and associate
+the SDK node ID with activity.
+
+For the Electron beta, the Earnbear app checks the signed-in account's
+`earningApproved` status before it starts the stock SDK. It stops the SDK on
+pause, sign-out or loss of account approval. The beta can calculate and display
+estimated rewards locally from the SDK request count and the configured test
+rate. The estimates stay on the device, outside the verified ledger and payout
+flow. The app-level waitlist gate and local estimate require no Mellowtel
+gateway credential support.
+
+For production gateway authorization and verified cash rewards:
+
+1. **Register the node.** Bind the SDK node ID to the approved Earnbear account
+   through `/api/devices/register`. Existing device links need an authenticated
+   migration from the current device ID to the SDK node ID. The node ID is a
+   lookup key. The server verifies credentials separately.
+2. **Authorize each connection.** Mellowtel needs a supported way for the SDK
+   to send `X-Earnbear-Device-Token` on approval, connection, and reconnect.
+   Version `700.0.37` exposes consent methods and a node ID but has no public
+   option for this header. The gateway must call `/v1/devices/verify` and stop
+   sending jobs to a connected device when its approval is revoked.
+3. **Credit verified work.** The trusted Mellowtel revenue service sends signed
+   `verified_earnings` events to `/v1/rewards/events`, with the registered node
+   ID, a stable event ID, the amount in microdollars and the event timestamp.
+   The ledger credits retries only once and uses the event time to resolve
+   the owner if a device has switched accounts. SDK request counts can indicate
+   provisional activity.
+
+Confirm this flow in staging with an approved device, a revoked device, a
+duplicate earnings event, and a delayed event from before an account switch.
+Keep cash rewards disabled until the integration credits the correct account
+and rejects revoked credentials.
+
 ## Dashboard endpoints implemented locally
 
 - `GET /api/devices`: signed-in user's devices, last seen, app version, state.
