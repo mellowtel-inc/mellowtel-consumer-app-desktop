@@ -6,9 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:electron": "tsc && vite build --base ./ --outDir dist-electron",
+    "start:electron": "npm run build:electron && node electron/launch.cjs",
     "preview": "vite preview"
   },
   "dependencies": {
+    "mellowtel-electron": "700.0.37",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },
@@ -16,6 +19,7 @@
     "@types/react": "^18.0.17",
     "@types/react-dom": "^18.0.6",
     "@vitejs/plugin-react": "^2.0.1",
+    "electron": "45.7.0",
     "typescript": "^4.6.4",
     "vite": "^3.0.7"
   }

@@ -93,6 +93,25 @@ wails dev
 `wails dev` opens the window and hot-reloads the frontend. It also (re)generates
 the typed bindings in `frontend/wailsjs/` from the current Go `App` methods.
 
+### Electron beta
+
+Use Node.js 22.12 or later. The beta defaults to Earnbear's existing `consumer`
+integration. Set `EARNBEAR_MELLOWTEL_KEY` if you need to use a different
+Mellowtel integration, then run:
+
+```bash
+cd frontend
+npm ci
+npm run start:electron
+```
+
+Sign in with an approved Earnbear account and choose **Start sharing**. The beta
+starts paused on every launch and keeps its login separate from the Wails app.
+The session test estimate uses SDK request counts and the Earnbear calculator's
+default rate. Set `EARNBEAR_TEST_MICRO_USD_PER_REQUEST` to use a different test
+rate. The app syncs request counts as provisional dashboard activity. The local
+estimate resets on exit and stays outside the payout ledger.
+
 ---
 
 ## Building

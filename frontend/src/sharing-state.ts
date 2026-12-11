@@ -16,5 +16,7 @@ export function sharingView(auth: AuthState | null, status: Status) {
   if (!approved) {
     return { active: false, canStart: false, buttonLabel: 'Checking', statusText: 'Checking approval before sharing can start…', allowRetry: false };
   }
-  return { active, canStart: approved, buttonLabel: active ? 'Connected' : 'Paused', statusText: active ? status.detail || 'Connected — waiting for jobs.' : status.detail || 'Paused — tap to start again.', allowRetry: false };
+  const beta = status.betaEstimateUsd !== undefined;
+  const buttonLabel = beta ? (active ? 'Pause' : 'Start') : (active ? 'Connected' : 'Paused');
+  return { active, canStart: approved, buttonLabel, statusText: active ? status.detail || 'Connected — waiting for jobs.' : status.detail || 'Paused — tap to start again.', allowRetry: false };
 }

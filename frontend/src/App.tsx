@@ -39,6 +39,10 @@ const EMPTY_STATUS: Status = {
   earningsReady: false,
 };
 
+const betaCurrency = new Intl.NumberFormat(undefined, {
+  style: 'currency', currency: 'USD', maximumFractionDigits: 4,
+});
+
 export default function App() {
   const [status, setStatus] = useState<Status>(EMPTY_STATUS);
   const [busy, setBusy] = useState(false);
@@ -130,7 +134,7 @@ export default function App() {
 
   if (showSettings) {
     return (
-      <SettingsScreen deviceId={status.deviceId} email={authState.email} onSignOut={signOut} onBack={() => setShowSettings(false)} onViewIntroduction={() => { setShowSettings(false); setShowOnboarding(true); }} />
+      <SettingsScreen deviceId={status.deviceId} email={authState.email} electronBeta={status.betaEstimateUsd !== undefined} onSignOut={signOut} onBack={() => setShowSettings(false)} onViewIntroduction={() => { setShowSettings(false); setShowOnboarding(true); }} />
     );
   }
 
@@ -207,14 +211,23 @@ export default function App() {
             <div className="stat-value">{formatCount(status.totalJobsCompleted)}</div>
             <div className="stat-label">jobs done</div>
           </div>
-          <div className="stat">
-            <div className="stat-value">{formatCount(status.totalJobsFailed)}</div>
-            <div className="stat-label">failed</div>
-          </div>
-          <div className="stat">
-            <div className="stat-value accent">{successLabel}</div>
-            <div className="stat-label">success</div>
-          </div>
+          {status.betaEstimateUsd === undefined ? (
+            <>
+              <div className="stat">
+                <div className="stat-value">{formatCount(status.totalJobsFailed)}</div>
+                <div className="stat-label">failed</div>
+              </div>
+              <div className="stat">
+                <div className="stat-value accent">{successLabel}</div>
+                <div className="stat-label">success</div>
+              </div>
+            </>
+          ) : (
+            <div className="stat">
+              <div className="stat-value accent">{betaCurrency.format(status.betaEstimateUsd)}</div>
+              <div className="stat-label">Session test estimate</div>
+            </div>
+          )}
         </section>
 
         <button

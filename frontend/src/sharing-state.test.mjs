@@ -50,3 +50,11 @@ test('approved user who paused can resume, and active user can pause', () => {
  assert.equal(connected.active, true);
  assert.equal(connected.buttonLabel, 'Connected');
 });
+
+test('Electron uses short action labels and the actual connection detail', () => {
+ const beta = { ...paused, betaEstimateUsd: 0 };
+ assert.equal(sharingView(approvedUser, beta).buttonLabel, 'Start');
+ const waiting = sharingView(approvedUser, { ...beta, paused: false, detail: 'Waiting for Mellowtel approval…' });
+ assert.equal(waiting.buttonLabel, 'Pause');
+ assert.equal(waiting.statusText, 'Waiting for Mellowtel approval…');
+});
