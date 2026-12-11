@@ -6,6 +6,7 @@ const approved = { userId: 'approved-account', authenticated: true, earningAppro
 
 function fixture() {
   const calls = [];
+  const summaries = [];
   let count = 20;
   let finishInitialization;
   const sdk = {
@@ -18,12 +19,14 @@ function fixture() {
       calls.push('opt-out');
       finishInitialization();
     },
+    getNodeId: () => 'mllwtl_consumer_testnode',
     getTotalRequestCount: () => count,
   };
   return {
     calls,
+    summaries,
     advance: (requests) => { count += requests; },
-    sharing: new BetaSharing(sdk, () => {}, 250),
+    sharing: new BetaSharing(sdk, () => {}, 250, (summary) => summaries.push(summary)),
   };
 }
 
@@ -46,9 +49,11 @@ test('pause stops initialization and freezes the account estimate', async () => 
 });
 
 test('a different account starts from the current SDK count', async () => {
-  const { sharing, advance } = fixture();
+  const { sharing, advance, summaries } = fixture();
   await sharing.start(approved);
   advance(12);
+  sharing.sampleActivity();
+  sharing.sampleActivity();
   await sharing.stop();
 
   const next = { ...approved, userId: 'next-account' };
@@ -57,4 +62,8 @@ test('a different account starts from the current SDK count', async () => {
   assert.equal(sharing.requestCount(approved.userId), 12);
   assert.equal(sharing.requestCount(next.userId), 6);
   await sharing.stop();
+  assert.deepEqual(summaries.map(({ userId, count }) => ({ userId, count })), [
+    { userId: approved.userId, count: 12 }, { userId: next.userId, count: 6 },
+  ]);
+  assert.notEqual(summaries[0].deviceId, summaries[1].deviceId);
 });

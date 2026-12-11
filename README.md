@@ -109,7 +109,8 @@ Sign in with an approved Earnbear account and choose **Start sharing**. The beta
 starts paused on every launch and keeps its login separate from the Wails app.
 The session test estimate uses SDK request counts and the Earnbear calculator's
 default rate. Set `EARNBEAR_TEST_MICRO_USD_PER_REQUEST` to use a different test
-rate. Estimates reset when the app exits and never enter the payout ledger.
+rate. The app syncs request counts as provisional dashboard activity. The local
+estimate resets on exit and stays outside the payout ledger.
 
 ---
 

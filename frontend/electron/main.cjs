@@ -3,6 +3,7 @@ const { mkdirSync } = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { BetaSharing, SDK_VERSION } = require('./sharing.cjs');
+const { ActivityOutbox } = require('./activity.cjs');
 
 const website = 'https://earnbear.app';
 const defaultMellowtelIntegration = 'consumer'; // Matches the Go client's integration namespace.
@@ -10,6 +11,8 @@ const index = path.join(__dirname, '../dist-electron/index.html');
 const indexURL = pathToFileURL(index).href;
 const allowedLinkOrigins = new Set([website, 'https://x.com', 'https://discord.gg', 'https://www.tiktok.com']);
 const signedOut = { userId: '', email: '', name: '', authenticated: false, earningApproved: false, emailVerified: false };
+const activitySyncInterval = 15 * 60 * 1_000;
+const nextActivitySync = new Map();
 
 app.setName('Earnbear Beta');
 const dataDirectory = path.join(app.getPath('appData'), 'Earnbear Beta');
@@ -20,6 +23,7 @@ app.enableSandbox();
 let window;
 let accountSession;
 let sharing;
+let activity;
 let account = signedOut;
 let unavailable = '';
 let pending = Promise.resolve();
@@ -61,7 +65,7 @@ function status() {
     connection: active ? 'connecting' : 'disconnected',
     detail: error || (active ? 'Sharing enabled. The SDK may be waiting for approval or requests.' : 'Paused — tap to start again.'),
     paused: !active, approved, sharingAccess: error ? 'unavailable' : approved ? 'approved' : 'not_approved',
-    chromeFound: true, deviceId: account.authenticated ? sharing.sdk.getNodeId() : '', version: SDK_VERSION,
+    chromeFound: true, deviceId: account.authenticated ? sharing.reportingDeviceId(account.userId) : '', version: SDK_VERSION,
     jobsCompleted: count, jobsFailed: 0, bytesUsedToday: 0,
     totalJobsCompleted: count, totalJobsFailed: 0, successRate: 0,
     totalEarnedUsd: 0, sessionEarnedUsd: 0, earningsReady: false,
@@ -72,6 +76,24 @@ function status() {
 function publish() {
   emit('auth:update', account);
   emit('status:update', status());
+}
+
+async function syncActivity(force = false) {
+  const { userId, authenticated, earningApproved } = account;
+  if (!authenticated || !earningApproved || !activity.hasPending(userId)) return;
+  if (!force && Date.now() < (nextActivitySync.get(userId) ?? 0)) return;
+
+  nextActivitySync.set(userId, Date.now() + activitySyncInterval);
+  try {
+    await activity.sendNext(userId);
+  } catch (error) {
+    console.warn('Provisional activity is queued for retry:', error.message);
+  }
+}
+
+async function stopAndSync() {
+  await sharing.stop();
+  await syncActivity(true);
 }
 
 async function refreshAccount() {
@@ -95,7 +117,7 @@ async function refreshAccount() {
 }
 
 async function signOut() {
-  await sharing.stop();
+  await stopAndSync();
   await accountSession.clearStorageData({ storages: ['cookies'] });
   account = signedOut;
   unavailable = '';
@@ -113,7 +135,7 @@ function setupBridge() {
       await sharing.start(current);
       publish();
     }),
-    Disconnect: () => serialize(async () => { await sharing.stop(); publish(); }),
+    Disconnect: () => serialize(async () => { await stopAndSync(); publish(); }),
     SignIn: (email, password) => serialize(async () => {
       await signOut();
       await request('/api/auth/login', { email, password });
@@ -151,6 +173,11 @@ async function start() {
   const key = process.env.EARNBEAR_MELLOWTEL_KEY?.trim() || defaultMellowtelIntegration;
   const Mellowtel = require('mellowtel-electron').default;
   const sdk = new Mellowtel(key, { disableLogs: true });
+  activity = new ActivityOutbox(path.join(dataDirectory, 'provisional-activity.json'), (batch) =>
+    request('/api/rewards/activity', {
+      ...batch, appVersion: 'electron-beta', protocolVersion: SDK_VERSION, platform: process.platform, integration: 'consumer',
+    }),
+  );
   sharing = new BetaSharing(sdk, (run) => {
     void serialize(async () => {
       if (sharing.active !== run) return;
@@ -158,7 +185,7 @@ async function start() {
       unavailable = 'Mellowtel could not start sharing.';
       publish();
     }).catch(() => app.quit());
-  }, Number(process.env.EARNBEAR_TEST_MICRO_USD_PER_REQUEST));
+  }, Number(process.env.EARNBEAR_TEST_MICRO_USD_PER_REQUEST), (summary) => activity.enqueue(summary));
 
   window = new BrowserWindow({
     width: 410, height: 750, minWidth: 360, minHeight: 610, autoHideMenuBar: true,
@@ -173,7 +200,12 @@ async function start() {
   setupBridge();
   await window.loadFile(index);
   authTimer = setInterval(() => {
-    if (account.authenticated && !closing) void serialize(refreshAccount).catch(() => app.quit());
+    if (!account.authenticated || closing) return;
+    void serialize(async () => {
+      await refreshAccount();
+      sharing.sampleActivity();
+      await syncActivity();
+    }).catch(() => app.quit());
   }, 30_000);
 }
 
@@ -188,7 +220,7 @@ if (!app.requestSingleInstanceLock()) {
     if (closing) return;
     closing = true;
     clearInterval(authTimer);
-    void serialize(() => sharing.stop()).finally(() => {
+    void serialize(stopAndSync).finally(() => {
       readyToQuit = true;
       app.quit();
     }).catch(() => {});

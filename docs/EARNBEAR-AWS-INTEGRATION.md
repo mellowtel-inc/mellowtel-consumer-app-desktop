@@ -92,11 +92,14 @@ the SDK node ID with activity.
 
 For the Electron beta, the Earnbear app checks the signed-in account's
 `earningApproved` status before it starts the stock SDK. It stops the SDK on
-pause, sign-out or loss of account approval. The beta can calculate and display
-estimated rewards locally from the SDK request count and the configured test
-rate. The estimates stay on the device, outside the verified ledger and payout
-flow. The app-level waitlist gate and local estimate require no Mellowtel
-gateway credential support.
+pause, sign-out or loss of account approval. The app sends aggregated SDK count
+increases to `/api/rewards/activity` for the dashboard's provisional request
+count. It saves unacknowledged batches locally and retries them using the
+original account and batch ID. The reporting device ID is derived from the
+SDK node ID and the Earnbear account, so switching accounts leaves old activity
+with its owner. The SDK exposes a count, so summary timestamps describe the
+observation window and the byte count is zero. The local test estimate and
+provisional dashboard activity stay outside the verified ledger and payouts.
 
 For production gateway authorization and verified cash rewards:
 
