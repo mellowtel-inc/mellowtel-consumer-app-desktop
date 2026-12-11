@@ -5,6 +5,7 @@ const { pathToFileURL } = require('node:url');
 const { BetaSharing, SDK_VERSION } = require('./sharing.cjs');
 
 const website = 'https://earnbear.app';
+const defaultMellowtelIntegration = 'consumer'; // Matches the Go client's integration namespace.
 const index = path.join(__dirname, '../dist-electron/index.html');
 const indexURL = pathToFileURL(index).href;
 const allowedLinkOrigins = new Set([website, 'https://x.com', 'https://discord.gg', 'https://www.tiktok.com']);
@@ -53,14 +54,14 @@ function emit(event, payload) {
 
 function status() {
   const active = Boolean(sharing.active && sharing.active.userId === account.userId);
-  const error = unavailable || (sharing.sdk ? '' : 'The Mellowtel beta configuration key is missing.');
+  const error = unavailable;
   const approved = account.earningApproved && !error;
   const count = sharing.requestCount(account.userId);
   return {
     connection: active ? 'connecting' : 'disconnected',
     detail: error || (active ? 'Sharing enabled. The SDK may be waiting for approval or requests.' : 'Paused — tap to start again.'),
     paused: !active, approved, sharingAccess: error ? 'unavailable' : approved ? 'approved' : 'not_approved',
-    chromeFound: true, deviceId: account.authenticated ? sharing.sdk?.getNodeId() ?? '' : '', version: SDK_VERSION,
+    chromeFound: true, deviceId: account.authenticated ? sharing.sdk.getNodeId() : '', version: SDK_VERSION,
     jobsCompleted: count, jobsFailed: 0, bytesUsedToday: 0,
     totalJobsCompleted: count, totalJobsFailed: 0, successRate: 0,
     totalEarnedUsd: 0, sessionEarnedUsd: 0, earningsReady: false,
@@ -147,8 +148,9 @@ function setupBridge() {
 
 async function start() {
   accountSession = session.fromPartition('persist:earnbear-beta-account', { cache: false });
-  const key = process.env.EARNBEAR_MELLOWTEL_KEY?.trim();
-  const sdk = key ? new (require('mellowtel-electron').default)(key, { disableLogs: true }) : null;
+  const key = process.env.EARNBEAR_MELLOWTEL_KEY?.trim() || defaultMellowtelIntegration;
+  const Mellowtel = require('mellowtel-electron').default;
+  const sdk = new Mellowtel(key, { disableLogs: true });
   sharing = new BetaSharing(sdk, (run) => {
     void serialize(async () => {
       if (sharing.active !== run) return;

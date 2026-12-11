@@ -15,7 +15,6 @@ class BetaSharing {
     if (!authenticated || !earningApproved || !userId) {
       throw new Error('Your account needs approval before sharing can start.');
     }
-    if (!this.sdk) throw new Error('The Mellowtel beta configuration key is missing.');
     if (this.active) return;
 
     const baseline = this.sdk.getTotalRequestCount();

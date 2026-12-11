@@ -95,8 +95,9 @@ the typed bindings in `frontend/wailsjs/` from the current Go `App` methods.
 
 ### Electron beta
 
-Use Node.js 22.12 or later. Set `EARNBEAR_MELLOWTEL_KEY` in your environment to
-the Earnbear beta configuration key, then run:
+Use Node.js 22.12 or later. The beta defaults to Earnbear's existing `consumer`
+integration. Set `EARNBEAR_MELLOWTEL_KEY` if you need to use a different
+Mellowtel integration, then run:
 
 ```bash
 cd frontend
